@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RC2.0</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap');
+        
+        body {
+            font-family: 'Fira Code', monospace;
+            background-color: #0d1117; /* GitHub Dark Dimmed background */
+            color: #c9d1d9;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d1117; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d; 
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b949e; 
+        }
+
+        .terminal-input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #58a6ff; /* Blue text for input */
+            width: 100%;
+        }
+
+        .timestamp { color: #8b949e; }
+        .system-text { color: #7ee787; }
+        .error-text { color: #ff7b72; }
+        .user-text { color: #d2a8ff; }
+        .msg-text { color: #c9d1d9; }
+        
+        .pulse-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 15px;
+            background-color: #58a6ff;
+            animation: pulse 1s infinite step-end;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col p-4 md:p-8">
+
+    <!-- Loading Screen (Looks like system boot) -->
+    <div id="loading-screen" class="fixed inset-0 bg-[#0d1117] flex flex-col p-8 z-50 overflow-hidden text-sm">
+        <p class="system-text mb-2">Initializing boot sequence...</p>
+        <p class="system-text mb-2 animate-pulse">Loading kernel modules [OK]</p>
+        <p class="system-text mb-2 opacity-70">Mounting stealth filesystem...</p>
+        <p class="text-slate-500 mt-4">Connecting to secure encrypted socket...</p>
+    </div>
+
+    <!-- Login Screen (Looks like SSH Server Login) -->
+    <div id="login-screen" class="hidden min-h-screen w-full relative max-w-4xl mx-auto">
+        <div class="mt-10">
+            <p class="text-slate-500 mb-4">RC2.0 GNU/Linux 11 (stealth) tty1</p>
+            <p class="mb-4">server-01 login: <span class="system-text">root</span></p>
+            
+            <form id="join-form" class="space-y-4">
+                <div class="flex items-center">
+                    <span class="mr-2">Enter Operator ID (Name):</span>
+                    <input type="text" id="username-input" required autocomplete="off"
+                        class="terminal-input w-48"
+                        placeholder="_">
+                </div>
+
+                <div class="flex items-center">
+                    <span class="mr-2">Enter Secure Port (Room Tag):</span>
+                    <input type="password" id="room-input" required autocomplete="off"
+                        class="terminal-input w-48 text-[#ff7b72]"
+                        placeholder="_">
+                </div>
+
+                <button type="submit" class="hidden">Connect</button>
+            </form>
+            
+            <p class="text-slate-600 mt-8 text-xs">
+                * Note: Connection will establish automatically upon <kbd>ENTER</kbd>
+            </p>
+            
+            <!-- Copyright Footer -->
+            <div class="text-[#30363d] mt-12 text-xs font-sans tracking-wider">
+                &copy; Property LYONEAL BARRYZY 2026. All rights reserved.
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Screen (Looks like a server console log) -->
+    <div id="chat-screen" class="hidden flex flex-col h-full w-full max-w-5xl mx-auto border border-[#30363d] rounded bg-[#010409]">
+        
+        <!-- Fake Window Header -->
+        <header class="bg-[#161b22] border-b border-[#30363d] p-2 flex items-center justify-between shrink-0 rounded-t cursor-default">
+            <div class="flex space-x-2 px-2">
+                <div class="w-3 h-3 rounded-full bg-[#ff5f56]"></div>
+                <div class="w-3 h-3 rounded-full bg-[#ffbd2e]"></div>
+                <div class="w-3 h-3 rounded-full bg-[#27c93f]"></div>
+            </div>
+            <div class="text-xs text-[#8b949e] font-sans flex-1 text-center font-medium">bash - root@<span id="display-room-name">local</span>:~</div>
+            <div class="flex space-x-3 px-2 text-[#8b949e]">
+                <button id="clear-btn" class="hover:text-[#ff7b72] transition-colors" title="Clear console (rm -rf /*)">
+                    <i data-lucide="trash" class="h-4 w-4"></i>
+                </button>
+                <button id="leave-btn" class="hover:text-white transition-colors" title="Disconnect SSH">
+                    <i data-lucide="power" class="h-4 w-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Console Log Area (Messages) -->
+        <div id="messages-container" class="flex-1 overflow-y-auto p-4 text-sm font-mono scroll-smooth">
+            <div id="messages-list" class="space-y-1">
+                <!-- Messages injected here -->
+            </div>
+        </div>
+
+        <!-- Terminal Input line -->
+        <div class="bg-[#0d1117] border-t border-[#30363d] p-3 text-sm shrink-0 rounded-b flex items-center">
+            <span class="system-text mr-2">root@server:~$</span>
+            <form id="message-form" class="flex-1 flex items-center">
+                <input type="text" id="message-input" autocomplete="off"
+                    class="terminal-input"
+                    autofocus>
+                <div class="pulse-cursor"></div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+        import { getFirestore, collection, addDoc, onSnapshot, query, deleteDoc, doc } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+        lucide.createIcons();
+
+        // Firebase Setup
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { /* Place your config here if running locally outside Genesis */ };
+        let app, auth, db, appId = 'stealth-terminal';
+        
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            appId = typeof __app_id !== 'undefined' ? __app_id : appId;
+        } catch(e) {
+            console.log("Waiting for firebase injection...");
+        }
+
+        // State
+        let currentUser = null;
+        let currentRoom = '';
+        let currentUsername = '';
+        let unsubscribeMessages = null;
+        let currentMessages = [];
+
+        // DOM Elements
+        const loadingScreen = document.getElementById('loading-screen');
+        const loginScreen = document.getElementById('login-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        
+        const joinForm = document.getElementById('join-form');
+        const messageForm = document.getElementById('message-form');
+        const usernameInput = document.getElementById('username-input');
+        const roomInput = document.getElementById('room-input');
+        const messageInput = document.getElementById('message-input');
+        const messagesList = document.getElementById('messages-list');
+        const displayRoomName = document.getElementById('display-room-name');
+        const leaveBtn = document.getElementById('leave-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const messagesContainer = document.getElementById('messages-container');
+
+        // Auth
+        const initAuth = async () => {
+            if(!auth) return;
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Auth error:", error);
+            }
+        };
+
+        if(auth) {
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                setTimeout(()=> {
+                    loadingScreen.classList.add('hidden');
+                    if (!currentRoom) {
+                        loginScreen.classList.remove('hidden');
+                        usernameInput.focus();
+                    }
+                }, 1200); // Fake boot delay for stealth effect
+            });
+            initAuth();
+        } else {
+            // Fake auth for testing purely offline without config
+            setTimeout(()=> {
+                 loadingScreen.classList.add('hidden');
+                 loginScreen.classList.remove('hidden');
+                 usernameInput.focus();
+                 currentUser = {uid: '12345'};
+            }, 1200);
+        }
+
+        // Keep focus on terminal input
+        chatScreen.addEventListener('click', () => {
+            messageInput.focus();
+        });
+
+        // Login Submit
+        joinForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = usernameInput.value.trim();
+            const r = roomInput.value.trim();
+
+            if (u && r) {
+                currentUsername = u;
+                currentRoom = r.toLowerCase();
+                
+                loginScreen.classList.add('hidden');
+                chatScreen.classList.remove('hidden');
+                displayRoomName.textContent = r;
+                
+                // Add a fake connect log
+                messagesList.innerHTML = `<div class="system-text mb-4">Connected to server... Authenticated as [${u}]</div>`;
+                messageInput.focus();
+                
+                if(db) startMessageListener();
+            }
+        });
+
+        // Sending Message
+        messageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text || !currentUser) return;
+
+            messageInput.value = '';
+
+            if(db) {
+                try {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'secret_chats'), {
+                        text: text,
+                        sender: currentUsername,
+                        senderId: currentUser.uid,
+                        room: currentRoom,
+                        timestamp: Date.now(),
+                        type: 'text'
+                    });
+                } catch (error) {
+                    console.error("Error writing to DB", error);
+                }
+            } else {
+                // Offline demo render
+                currentMessages.push({
+                    id: Math.random().toString(), text, sender: currentUsername, room: currentRoom, timestamp: Date.now()
+                });
+                renderMessages();
+            }
+        });
+
+        // Leaving
+        leaveBtn.addEventListener('click', () => {
+            currentRoom = '';
+            currentUsername = '';
+            if (unsubscribeMessages) unsubscribeMessages();
+            
+            messagesList.innerHTML = '';
+            chatScreen.classList.add('hidden');
+            loginScreen.classList.remove('hidden');
+            roomInput.value = '';
+            usernameInput.value = '';
+        });
+
+        // Clear
+        clearBtn.addEventListener('click', async () => {
+             // Fake root command log
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<span class="timestamp">[${new Date().toLocaleTimeString()}]</span> <span class="error-text">root execution: clear logs initiated...</span>`;
+            messagesList.appendChild(logEntry);
+            
+            if(db) {
+                currentMessages.forEach(async (msg) => {
+                    try { await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'secret_chats', msg.id)); } catch(e){}
+                });
+            } else {
+                currentMessages = [];
+                renderMessages();
+            }
+        });
+
+        // Database
+        function startMessageListener() {
+            if (!currentUser || !currentRoom || !db) return;
+
+            const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'secret_chats'));
+
+            unsubscribeMessages = onSnapshot(q, (snapshot) => {
+                const fetchedMessages = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+
+                currentMessages = fetchedMessages
+                    .filter(msg => msg.room === currentRoom)
+                    .sort((a, b) => a.timestamp - b.timestamp);
+
+                renderMessages();
+            });
+        }
+
+        // Render Stealth Logs
+        function renderMessages() {
+            if (currentMessages.length === 0) return;
+
+            const html = currentMessages.map(msg => {
+                const timeString = new Date(msg.timestamp).toLocaleTimeString([], { hour12: false });
+                const isMe = msg.sender === currentUsername;
+                
+                // Color code sender
+                const senderStyle = isMe ? 'user-text' : 'text-[#ffbd2e]';
+
+                return `
+                <div class="flex hover:bg-[#161b22] px-1 transition-colors">
+                    <span class="timestamp w-20 shrink-0">[${timeString}]</span>
+                    <span class="${senderStyle} font-bold mr-2">&lt;${msg.sender}&gt;</span>
+                    <span class="msg-text whitespace-pre-wrap break-all">${escapeHtml(msg.text)}</span>
+                </div>
+                `;
+            }).join('');
+
+            // Keep the initial connection log at the top if it exists
+            const connectLog = messagesList.querySelector('.system-text') ? `<div class="system-text mb-4">Connected to secure node... Authenticated as [${currentUsername}]</div>` : '';
+            
+            messagesList.innerHTML = connectLog + html;
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            setTimeout(() => {
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }, 50);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
